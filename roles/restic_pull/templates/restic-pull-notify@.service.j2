@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Alert on restic-pull failure for %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/notify-send --urgency=critical "restic-pull %i failed" "See: journalctl --user -u restic-pull@%i.service"

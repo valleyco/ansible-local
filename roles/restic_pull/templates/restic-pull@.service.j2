@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Copy restic backups of %i to the local repository
+Wants=network-online.target
+After=network-online.target
+OnFailure=restic-pull-notify@%i.service
+
+[Service]
+Type=oneshot
+ExecStart={{ restic_pull_bin_dir }}/restic-pull %i
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Restore the latest local snapshot to a temp dir, load every MySQL dump into a
+# throwaway MySQL container, and report table and file counts.
+#   restic-restore-test <name> [mysql image]
+set -euo pipefail
+
+pull={{ restic_pull_bin_dir }}/restic-pull
+{% raw %}
+name="${1:?usage: restic-restore-test <name> [mysql image]}"
+image="${2:-mysql:8.4}"
+work="$(mktemp -d)"
+container="restic-restore-test-$$"
+cleanup() {
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+"$pull" "$name" -- restore latest --target "$work"
+
+mapfile -t dumps < <(find "$work" -path '*/restic-dumps/*.sql' -type f | sort)
+echo "dumps: ${#dumps[@]}"
+echo "other files: $(find "$work" -type f -not -path '*/restic-dumps/*' | wc -l)"
+
+[[ ${#dumps[@]} -gt 0 ]] || exit 0
+
+docker run -d --name "$container" -e MYSQL_ROOT_PASSWORD=restore-test "$image" >/dev/null
+for _ in $(seq 1 90); do
+  if docker exec "$container" mysql -uroot -prestore-test -e 'select 1' >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+
+for dump in "${dumps[@]}"; do
+  db="$(basename "$dump" .sql)"
+  docker exec -i "$container" mysql -uroot -prestore-test < "$dump"
+  docker exec "$container" mysql -uroot -prestore-test -N -e \
+    "select concat('$db: ', count(*), ' tables, ', coalesce(sum(table_rows), 0), ' rows (estimate)') from information_schema.tables where table_schema = '$db'"
+done
+{% endraw %}

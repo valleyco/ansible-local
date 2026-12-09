@@ -1,0 +1,21 @@
+---
+# Daily copy of server restic repositories (OCI Object Storage) into local repos.
+# Secrets per repo live in {{ restic_pull_config_dir }}/<name>.secrets (mode 0600),
+# written by hand:
+#   AWS_ACCESS_KEY_ID=...        Customer Secret Key of the bucket's backup user
+#   AWS_SECRET_ACCESS_KEY=...
+#   RESTIC_FROM_PASSWORD=...     password of the server repository
+#   RESTIC_PASSWORD=...          password of the local repository
+restic_pull_repos:
+  - name: flourish
+    from_repository: s3:https://axnfrpl901wd.compat.objectstorage.il-jerusalem-1.oraclecloud.com/flourish-backups
+    region: il-jerusalem-1
+
+restic_pull_root: "{{ ansible_env.HOME }}/Backups/restic"
+restic_pull_config_dir: "{{ ansible_env.HOME }}/.config/restic-pull"
+restic_pull_bin_dir: "{{ ansible_env.HOME }}/.local/bin"
+restic_pull_on_calendar: "*-*-* 10:00:00"
+# The local copy keeps more history than the server repository.
+restic_pull_keep_daily: 14
+restic_pull_keep_weekly: 8
+restic_pull_keep_monthly: 24

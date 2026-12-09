@@ -1,0 +1,70 @@
+---
+# code: language=ansible
+- name: Install restic
+  become: true
+  ansible.builtin.apt:
+    name: restic
+    state: present
+
+- name: Create restic-pull directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ restic_pull_root }}"
+    - "{{ restic_pull_config_dir }}"
+    - "{{ restic_pull_bin_dir }}"
+    - "{{ ansible_env.HOME }}/.config/systemd/user"
+
+- name: Install per-repository settings
+  ansible.builtin.template:
+    src: repo.env.j2
+    dest: "{{ restic_pull_config_dir }}/{{ item.name }}.env"
+    mode: "0600"
+  loop: "{{ restic_pull_repos }}"
+
+- name: Install restic-pull and restic-restore-test
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ restic_pull_bin_dir }}/{{ item }}"
+    mode: "0750"
+  loop:
+    - restic-pull
+    - restic-restore-test
+
+- name: Install systemd user units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_env.HOME }}/.config/systemd/user/{{ item }}"
+    mode: "0644"
+  loop:
+    - restic-pull@.service
+    - restic-pull@.timer
+    - restic-pull-notify@.service
+
+- name: Check which repositories have secrets
+  ansible.builtin.stat:
+    path: "{{ restic_pull_config_dir }}/{{ item.name }}.secrets"
+  loop: "{{ restic_pull_repos }}"
+  register: restic_pull_secrets
+
+- name: Enable timers for repositories with secrets
+  ansible.builtin.systemd_service:
+    name: "restic-pull@{{ item.item.name }}.timer"
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop: "{{ restic_pull_secrets.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: item.stat.exists
+
+- name: Report repositories still missing secrets
+  ansible.builtin.debug:
+    msg: "Write {{ item.stat.path | default(restic_pull_config_dir ~ '/' ~ item.item.name ~ '.secrets') }} (mode 0600), then rerun."
+  loop: "{{ restic_pull_secrets.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: not item.stat.exists

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Copy new snapshots from a server repository into the local one.
+#   restic-pull <name>              copy, apply local retention, check
+#   restic-pull <name> --push       copy local snapshots up to the server repository
+#                                   (creates it if missing, e.g. a new bucket)
+#   restic-pull <name> -- <args>    run restic against the local repository
+set -euo pipefail
+
+name="${1:?usage: restic-pull <name> [-- <restic args>]}"
+shift
+cfg={{ restic_pull_config_dir | quote }}
+
+set -a
+# shellcheck disable=SC1090
+source "$cfg/$name.env"
+# shellcheck disable=SC1090
+source "$cfg/$name.secrets"
+set +a
+
+opts=(-o s3.bucket-lookup=path)
+
+push=false
+case "${1:-}" in
+  --) shift; exec restic "${opts[@]}" "$@" ;;
+  --push) push=true ;;
+  "") ;;
+  *) echo "usage: restic-pull <name> [--push | -- <restic args>]" >&2; exit 2 ;;
+esac
+
+if [[ $push == true ]]; then
+  local_repo="$RESTIC_REPOSITORY" local_password="$RESTIC_PASSWORD"
+  RESTIC_REPOSITORY="$RESTIC_FROM_REPOSITORY" RESTIC_PASSWORD="$RESTIC_FROM_PASSWORD"
+  RESTIC_FROM_REPOSITORY="$local_repo" RESTIC_FROM_PASSWORD="$local_password"
+fi
+
+set +e
+restic "${opts[@]}" cat config >/dev/null 2>&1
+rc=$?
+set -e
+if [[ $rc -eq 10 ]]; then
+  restic "${opts[@]}" init --copy-chunker-params
+elif [[ $rc -ne 0 ]]; then
+  restic "${opts[@]}" cat config >/dev/null
+fi
+
+restic "${opts[@]}" copy
+if [[ $push == true ]]; then
+  exec restic "${opts[@]}" check
+fi
+restic "${opts[@]}" forget --prune \
+  --keep-daily {{ restic_pull_keep_daily }} \
+  --keep-weekly {{ restic_pull_keep_weekly }} \
+  --keep-monthly {{ restic_pull_keep_monthly }}
+restic "${opts[@]}" check

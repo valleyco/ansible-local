@@ -1,0 +1,12 @@
+# code: language=ansible
+---
+# Daily copy of server restic backups into ~/Backups/restic (roles/restic_pull).
+#   ansible-playbook restic-pull.yml -K
+#   restic-pull flourish                 # run a copy now
+#   restic-restore-test flourish         # restore latest into a MySQL container
+- name: Pull server backups to this machine
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  roles:
+    - restic_pull
