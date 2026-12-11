@@ -1,0 +1,13 @@
+---
+- name: Install applications
+  hosts: localhost
+  gather_facts: true
+  vars_files:
+    - vars/launchers.yml
+  tasks:
+    - name: Create launchers directory
+      ansible.builtin.template:
+        src: desktop.j2
+        dest: "{{ ansible_env.HOME }}/.local/share/applications/{{ item.name }}.desktop"
+        mode: '0644'
+      with_items: "{{ launchers }}"

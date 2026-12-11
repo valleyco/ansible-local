@@ -1,0 +1,11 @@
+launchers:
+  - version: "1.0"
+    name: "Arduino IDE"
+    comment: "Arduino IDE"
+    generic_name: "Arduino IDE"
+    description: "The Arduino IDE for programming microcontrollers."
+    exec: "/home/davidl/opt/arduino/arduino-ide"
+    icon: "/home/davidl/opt/arduino/arduino-ide/resources/app/img/arduino.png"
+    type: Application
+    terminal: false
+    categories: "Development;IDE;"

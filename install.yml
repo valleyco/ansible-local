@@ -11,6 +11,7 @@
     - vs_code
     - docker
     - yt-dlp
+    - tailscale
 - name: Install configurations
   hosts: localhost
   roles:

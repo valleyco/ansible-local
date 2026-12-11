@@ -13,5 +13,6 @@
         format: tar
       - folder: ~/Videos
         format: tar  
+      - folder: ~/Projects
+        format: tar  
     dest: /media/davidl/DATA/backup
-    
