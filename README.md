@@ -20,3 +20,15 @@ run:
 ./install.sh
 ```
 Enter the sudo password and HFTB
+
+## Tailscale
+
+The `tailscale` role installs the client and starts `tailscaled`. Joining the
+tailnet is **interactive** (this repo is public — no auth keys here):
+
+```bash
+sudo tailscale up
+```
+
+Server-side install for valley/flourish/oval/schoolyard lives in the private `ansible` repo
+(`docs/tailscale.md`).
